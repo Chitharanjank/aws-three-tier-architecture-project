@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}My images · Photo Vault{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Upload a picture</h1>
+  <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <label>Image (png, jpg, gif, webp, max {{ max_upload_mb }} MB)
+      <input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" required>
+    </label>
+    <button class="primary" type="submit">Upload to S3</button>
+  </form>
+</div>
+
+<div class="card">
+  <h1>My images</h1>
+  {% if images %}
+  <div class="grid">
+    {% for img in images %}
+    <figure>
+      <a href="{{ img.url }}" target="_blank" rel="noopener">
+        <img src="{{ img.url }}" alt="{{ img.original_name }}" loading="lazy">
+      </a>
+      <figcaption>
+        {{ img.original_name }}<br>
+        <span class="muted">{{ (img.size_bytes / 1024)|round(1) }} KB · {{ img.uploaded_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+      </figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">Nothing uploaded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
