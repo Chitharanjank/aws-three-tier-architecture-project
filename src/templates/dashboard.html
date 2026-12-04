@@ -1,35 +1,48 @@
 {% extends "base.html" %}
-{% block title %}My images · Photo Vault{% endblock %}
+{% block title %}Feed · BlogSpace{% endblock %}
 {% block content %}
 <div class="card">
-  <h1>Upload a picture</h1>
-  <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data">
+  <form method="post" action="{{ url_for('create_post') }}" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    <label>Image (png, jpg, gif, webp, max {{ max_upload_mb }} MB)
-      <input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" required>
-    </label>
-    <button class="primary" type="submit">Upload to S3</button>
+    <textarea name="caption" rows="3" maxlength="1000"
+              placeholder="What's on your mind, {{ session.get('username') }}?"></textarea>
+    <div class="composer-row">
+      <input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp">
+      <button class="primary" type="submit">Post</button>
+    </div>
+    <span class="muted">Picture is optional (png, jpg, gif, webp, max {{ max_upload_mb }} MB)</span>
   </form>
 </div>
 
-<div class="card">
-  <h1>My images</h1>
-  {% if images %}
-  <div class="grid">
-    {% for img in images %}
-    <figure>
-      <a href="{{ img.url }}" target="_blank" rel="noopener">
-        <img src="{{ img.url }}" alt="{{ img.original_name }}" loading="lazy">
-      </a>
-      <figcaption>
-        {{ img.original_name }}<br>
-        <span class="muted">{{ (img.size_bytes / 1024)|round(1) }} KB · {{ img.uploaded_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
-      </figcaption>
-    </figure>
-    {% endfor %}
+{% for post in posts %}
+<article class="card" id="post-{{ post.id }}">
+  <div class="post-head">
+    <div class="avatar">{{ post.username[0]|upper }}</div>
+    <div>
+      <strong>{{ post.username }}</strong><br>
+      <span class="muted">{{ post.created_at.strftime('%d %b %Y, %H:%M') }} UTC</span>
+    </div>
+    {% if post.user_id == session.get('user_id') %}
+    <form method="post" action="{{ url_for('delete_post', post_id=post.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <button class="link-btn" type="submit">Delete</button>
+    </form>
+    {% endif %}
   </div>
-  {% else %}
-  <p class="muted">Nothing uploaded yet.</p>
+
+  {% if post.caption %}<p class="caption">{{ post.caption }}</p>{% endif %}
+  {% if post.image_url %}
+  <img class="post-img" src="{{ post.image_url }}" alt="Post image" loading="lazy">
   {% endif %}
-</div>
+
+  <form method="post" action="{{ url_for('toggle_like', post_id=post.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <button class="like-btn {% if post.liked %}liked{% endif %}" type="submit">
+      {{ '♥' if post.liked else '♡' }} {{ post.like_count }} {{ 'Like' if post.like_count == 1 else 'Likes' }}
+    </button>
+  </form>
+</article>
+{% else %}
+<p class="muted">No posts yet. Be the first to share something!</p>
+{% endfor %}
 {% endblock %}
