@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Register · Photo Vault{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Create account</h1>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <label>Username
+      <input type="text" name="username" required minlength="3" maxlength="50" autofocus autocomplete="username">
+    </label>
+    <label>Password (min 8 characters)
+      <input type="password" name="password" required minlength="8" autocomplete="new-password">
+    </label>
+    <button class="primary" type="submit">Register</button>
+  </form>
+  <p class="muted">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>
+</div>
+{% endblock %}
