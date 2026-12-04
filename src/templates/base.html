@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Photo Vault{% endblock %}</title>
+  <title>{% block title %}BlogSpace{% endblock %}</title>
   <style>
     :root { --bg:#f5f6f8; --card:#fff; --text:#1f2933; --muted:#6b7785; --accent:#ff9900; --border:#dde1e6; }
     * { box-sizing: border-box; }
@@ -12,7 +12,7 @@
     nav strong { font-size:18px; }
     nav form { margin:0; }
     nav button { background:transparent; border:1px solid #8b97a5; color:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; }
-    main { max-width:880px; margin:32px auto; padding:0 16px; }
+    main { max-width:680px; margin:32px auto; padding:0 16px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:24px; margin-bottom:24px; }
     h1 { margin-top:0; font-size:22px; }
     label { display:block; margin-bottom:14px; font-size:14px; color:var(--muted); }
@@ -24,16 +24,26 @@
     .flash { padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:14px; }
     .flash.error { background:#fdecea; color:#9b1c1c; }
     .flash.success { background:#e6f6ec; color:#17653a; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:16px; }
-    figure { margin:0; background:#fff; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
-    figure img { width:100%; height:150px; object-fit:cover; display:block; }
-    figcaption { padding:10px; font-size:13px; word-break:break-all; }
     .narrow { max-width:400px; margin:0 auto; }
+
+    /* blog feed */
+    textarea { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; font:inherit; font-size:15px; resize:vertical; }
+    .composer-row { display:flex; gap:12px; align-items:center; margin:10px 0 6px; }
+    .composer-row input[type=file] { margin-top:0; flex:1; }
+    .post-head { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+    .post-head form { margin:0 0 0 auto; }
+    .avatar { width:42px; height:42px; border-radius:50%; background:var(--accent); color:#111; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+    .caption { white-space:pre-wrap; word-break:break-word; margin:0 0 12px; line-height:1.5; }
+    .post-img { width:100%; max-height:520px; object-fit:cover; border-radius:10px; display:block; margin-bottom:12px; }
+    .like-btn { background:transparent; border:1px solid var(--border); border-radius:20px; padding:6px 14px; cursor:pointer; font-size:14px; color:var(--muted); }
+    .like-btn.liked { color:#d6336c; border-color:#d6336c; font-weight:600; }
+    .link-btn { background:none; border:0; color:var(--muted); cursor:pointer; font-size:13px; }
+    .link-btn:hover { color:#9b1c1c; }
   </style>
 </head>
 <body>
   <nav>
-    <strong>Photo Vault</strong>
+    <strong>BlogSpace</strong>
     {% if session.get('user_id') %}
     <form method="post" action="{{ url_for('logout') }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
