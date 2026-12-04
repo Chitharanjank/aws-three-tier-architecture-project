@@ -53,6 +53,7 @@ if not SECRET_KEY:
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 MAX_UPLOAD_MB = int(env("MAX_UPLOAD_MB", "5"))
+MAX_CAPTION = 1000
 
 # ---------- Flask ----------
 app = Flask(__name__)
@@ -130,6 +131,34 @@ def init_db(retries=10, delay=3):
                         ) ENGINE=InnoDB
                         """
                     )
+                    cur.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS posts (
+                            id INT AUTO_INCREMENT PRIMARY KEY,
+                            user_id INT NOT NULL,
+                            caption TEXT NOT NULL,
+                            s3_key VARCHAR(512) NULL,
+                            original_name VARCHAR(255) NULL,
+                            content_type VARCHAR(100) NULL,
+                            size_bytes BIGINT NULL,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            INDEX idx_created (created_at),
+                            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                        """
+                    )
+                    cur.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS likes (
+                            post_id INT NOT NULL,
+                            user_id INT NOT NULL,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            PRIMARY KEY (post_id, user_id),
+                            FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+                            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                        ) ENGINE=InnoDB
+                        """
+                    )
             finally:
                 conn.close()
             log.info("Database ready (%s/%s)", DB_HOST, DB_NAME)
@@ -176,7 +205,7 @@ def too_large(_):
     return redirect(url_for("dashboard"))
 
 
-# ---------- routes ----------
+# ---------- routes: auth (unchanged) ----------
 @app.get("/health")
 def health():
     return "ok", 200
@@ -242,73 +271,141 @@ def logout():
     return redirect(url_for("login"))
 
 
+# ---------- routes: blog feed ----------
 @app.get("/dashboard")
 @login_required
 def dashboard():
     with db() as cur:
         cur.execute(
-            "SELECT s3_key, original_name, size_bytes, uploaded_at FROM images "
-            "WHERE user_id = %s ORDER BY uploaded_at DESC LIMIT 60",
+            """
+            SELECT p.id, p.user_id, p.caption, p.s3_key, p.created_at, u.username,
+                   (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
+                   EXISTS(SELECT 1 FROM likes l
+                          WHERE l.post_id = p.id AND l.user_id = %s) AS liked
+            FROM posts p
+            JOIN users u ON u.id = p.user_id
+            ORDER BY p.created_at DESC, p.id DESC
+            LIMIT 50
+            """,
             (session["user_id"],),
         )
-        rows = cur.fetchall()
-    for row in rows:
-        row["url"] = s3.generate_presigned_url(
-            "get_object",
-            Params={"Bucket": S3_BUCKET, "Key": row["s3_key"]},
-            ExpiresIn=900,
+        posts = cur.fetchall()
+    for post in posts:
+        post["image_url"] = (
+            s3.generate_presigned_url(
+                "get_object",
+                Params={"Bucket": S3_BUCKET, "Key": post["s3_key"]},
+                ExpiresIn=900,
+            )
+            if post["s3_key"]
+            else None
         )
-    return render_template("dashboard.html", images=rows)
+    return render_template("dashboard.html", posts=posts)
 
 
-@app.post("/upload")
+@app.post("/post")
 @login_required
-def upload():
+def create_post():
+    caption = request.form.get("caption", "").strip()
     file = request.files.get("image")
-    if not file or not file.filename:
-        flash("Choose an image first.", "error")
+    has_image = bool(file and file.filename)
+
+    if not caption and not has_image:
+        flash("Write something or attach a picture.", "error")
+        return redirect(url_for("dashboard"))
+    if len(caption) > MAX_CAPTION:
+        flash(f"Post is too long (max {MAX_CAPTION} characters).", "error")
         return redirect(url_for("dashboard"))
 
-    name = secure_filename(file.filename)
-    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-    if ext not in ALLOWED_EXTENSIONS:
-        flash("Allowed types: " + ", ".join(sorted(ALLOWED_EXTENSIONS)), "error")
-        return redirect(url_for("dashboard"))
+    key = name = content_type = size = None
+    if has_image:
+        name = secure_filename(file.filename)
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if ext not in ALLOWED_EXTENSIONS:
+            flash("Allowed types: " + ", ".join(sorted(ALLOWED_EXTENSIONS)), "error")
+            return redirect(url_for("dashboard"))
 
-    file.stream.seek(0, os.SEEK_END)
-    size = file.stream.tell()
-    file.stream.seek(0)
+        file.stream.seek(0, os.SEEK_END)
+        size = file.stream.tell()
+        file.stream.seek(0)
 
-    key = f"uploads/{session['user_id']}/{uuid.uuid4().hex}_{name}"
-    content_type = file.mimetype or "application/octet-stream"
-    try:
-        s3.upload_fileobj(
-            file.stream,
-            S3_BUCKET,
-            key,
-            ExtraArgs={
-                "ContentType": content_type,
-                "Metadata": {"uploaded-by": session["username"], "original-name": name},
-            },
-        )
-    except (ClientError, BotoCoreError):
-        log.exception("S3 upload failed")
-        flash("Upload failed. Check the IAM role and bucket name.", "error")
-        return redirect(url_for("dashboard"))
+        key = f"uploads/{session['user_id']}/{uuid.uuid4().hex}_{name}"
+        content_type = file.mimetype or "application/octet-stream"
+        try:
+            s3.upload_fileobj(
+                file.stream,
+                S3_BUCKET,
+                key,
+                ExtraArgs={
+                    "ContentType": content_type,
+                    "Metadata": {"uploaded-by": session["username"], "original-name": name},
+                },
+            )
+        except (ClientError, BotoCoreError):
+            log.exception("S3 upload failed")
+            flash("Upload failed. Check the IAM role and bucket name.", "error")
+            return redirect(url_for("dashboard"))
 
     try:
         with db() as cur:
             cur.execute(
-                "INSERT INTO images (user_id, s3_key, original_name, content_type, size_bytes) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (session["user_id"], key, name, content_type, size),
+                "INSERT INTO posts (user_id, caption, s3_key, original_name, content_type, size_bytes) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (session["user_id"], caption, key, name, content_type, size),
             )
     except pymysql.MySQLError:
-        log.exception("Saving image metadata failed")
-        flash("Image uploaded, but saving its record failed.", "error")
+        log.exception("Saving post failed")
+        flash("Could not save your post. Please try again.", "error")
         return redirect(url_for("dashboard"))
 
-    flash("Image uploaded.", "success")
+    flash("Posted!", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.post("/like/<int:post_id>")
+@login_required
+def toggle_like(post_id):
+    try:
+        with db() as cur:
+            cur.execute("SELECT id FROM posts WHERE id = %s", (post_id,))
+            if not cur.fetchone():
+                abort(404)
+            cur.execute(
+                "INSERT IGNORE INTO likes (post_id, user_id) VALUES (%s, %s)",
+                (post_id, session["user_id"]),
+            )
+            if cur.rowcount == 0:  # already liked, so this click removes the like
+                cur.execute(
+                    "DELETE FROM likes WHERE post_id = %s AND user_id = %s",
+                    (post_id, session["user_id"]),
+                )
+    except pymysql.MySQLError:
+        log.exception("Like toggle failed")
+        flash("Could not update like. Please try again.", "error")
+    return redirect(url_for("dashboard") + f"#post-{post_id}")
+
+
+@app.post("/delete/<int:post_id>")
+@login_required
+def delete_post(post_id):
+    with db() as cur:
+        cur.execute(
+            "SELECT s3_key FROM posts WHERE id = %s AND user_id = %s",
+            (post_id, session["user_id"]),
+        )
+        post = cur.fetchone()
+        if not post:
+            abort(404)
+        cur.execute(
+            "DELETE FROM posts WHERE id = %s AND user_id = %s",
+            (post_id, session["user_id"]),
+        )
+    if post["s3_key"]:
+        try:
+            s3.delete_object(Bucket=S3_BUCKET, Key=post["s3_key"])
+        except (ClientError, BotoCoreError):
+            log.warning("Post deleted, but S3 object was not (role needs s3:DeleteObject)")
+    flash("Post deleted.", "success")
     return redirect(url_for("dashboard"))
 
 
