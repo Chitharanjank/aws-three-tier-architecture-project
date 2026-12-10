@@ -5,7 +5,8 @@ pipeline {
     stage("Build") {
       steps {
         sh '''
-          docker build -t app-image:$GIT-COMMIT
+          printenv
+          docker build -t app-image:$GIT-COMMIT .
         '''
       }
     }
