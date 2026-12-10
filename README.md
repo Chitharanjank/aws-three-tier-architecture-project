@@ -68,7 +68,7 @@ docker run -d --name photo-app --restart unless-stopped \
   -e S3_BUCKET=my-photo-vault-bucket \
   -e AWS_REGION=ap-south-1 \
   -e SECRET_KEY='replace-with-a-long-random-string' \
-  photo-app:1.0
+  chitharanjank/3-tier-app:69b6f31c7b1d2997281ea1f06ee14ef836546e64
 ```
 
 Generate a secret key with `openssl rand -hex 32`.
