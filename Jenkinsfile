@@ -10,7 +10,7 @@ pipeline {
     stage("Build") {
       steps {
         sh '''
-          docker build -t $DOCKERHUB_CREDS_USR}/$DOCKERHUB_REPO}:$GIT_COMMIT .
+          docker build -t $DOCKERHUB_CREDS_USR}/$DOCKERHUB_REPO:$GIT_COMMIT .
         '''
       }
     }
