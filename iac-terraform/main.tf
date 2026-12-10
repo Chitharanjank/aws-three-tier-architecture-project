@@ -97,10 +97,10 @@ resource "aws_route_table" "custom-public-rt" {
 }
 
 resource "aws_route_table_association" "public-rt-as" {
-  for_each = toset([
-    aws_subnet.public-subnet-1.id,
-    aws_subnet.public-subnet-2.id,
-  ])
+  for_each = {
+    public-subnet1 = aws_subnet.public-subnet-1.id,
+    public-subnet2 = aws_subnet.public-subnet-2.id,
+  }
 
   subnet_id      = each.value
   route_table_id = aws_route_table.custom-public-rt.id
@@ -136,10 +136,10 @@ resource "aws_route_table" "custom-private-rt-1" {
 }
 
 resource "aws_route_table_association" "private-rt-1-as" {
-  for_each = toset([
-    aws_subnet.private-subnet-1.id,
-    aws_subnet.private-subnet-2.id,
-  ])
+  for_each = {
+    private-subnet1 = aws_subnet.private-subnet-1.id,
+    private-subnet2 = aws_subnet.private-subnet-2.id,
+  }
 
   subnet_id      = each.value
   route_table_id = aws_route_table.custom-private-rt-1.id
@@ -159,11 +159,16 @@ resource "aws_route_table" "custom-private-rt-2" {
 }
 
 resource "aws_route_table_association" "private-rt-2-as" {
-  for_each = toset([
-    aws_subnet.private-subnet-3.id,
-    aws_subnet.private-subnet-4.id,
-  ])
+  for_each = {
+    private-subnet3 = aws_subnet.private-subnet-3.id,
+    private-subnet4 = aws_subnet.private-subnet-4.id,
+  }
 
   subnet_id      = each.value
   route_table_id = aws_route_table.custom-private-rt-2.id
+}
+
+############## S3 ######################
+resource "aws_s3_bucket" "s3" {
+  bucket = var.s3-bucket
 }
