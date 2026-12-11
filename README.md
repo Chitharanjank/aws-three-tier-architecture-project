@@ -213,7 +213,7 @@ docker run --rm -p 5000:5000 \
   -e DB_HOST=host.docker.internal -e DB_USER=root -e DB_PASSWORD=root \
   -e S3_BUCKET=my-dev-bucket -e AWS_REGION=ap-south-1 \
   -v ~/.aws:/home/appuser/.aws:ro -e HOME=/home/appuser \
-  photo-app:1.0
+  chitharanjank/3-tier-app:69b6f31c7b1d2997281ea1f06ee14ef836546e64
 ```
 
 ## Troubleshooting
