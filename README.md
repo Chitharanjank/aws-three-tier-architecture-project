@@ -1,6 +1,6 @@
 # Photo Vault — Dockerized login + image upload app on AWS
 
-![Architecture](architecture.png)
+![Architecture](aws-docker-app-architecture.drawio.png)
 
 Flask app that runs in a Docker container on EC2 (private subnet, behind an ALB).
 
