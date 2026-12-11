@@ -83,7 +83,7 @@ Tables (`users`, `images`) are created automatically on startup.
 ## Build
 
 ```bash
-docker build -t photo-app:1.0 .
+docker build -t chitharanjank/3-tier-app:69b6f31c7b1d2997281ea1f06ee14ef836546e64 .
 ```
 
 ## Run (port mapping + RDS + S3, no AWS keys)
