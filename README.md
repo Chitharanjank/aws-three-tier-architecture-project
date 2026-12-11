@@ -1,11 +1,15 @@
 # Photo Vault — Dockerized login + image upload app on AWS
 
+![Architecture](architecture.png)
+
 Flask app that runs in a Docker container on EC2 (private subnet, behind an ALB).
 
 - Users register and sign in; credentials (password hashes) are stored in **Amazon RDS (MySQL)**.
 - Signed-in users upload pictures, which are stored in a **private S3 bucket**.
 - The app talks to S3 through the **EC2 instance's IAM role**. No access key or secret key is needed.
 - An optional **S3 event → Lambda → SNS** pipeline emails you the image details on every upload.
+
+**Tech stack:** AWS (VPC, EC2, ALB, Auto Scaling, RDS, S3, Lambda, SNS, Route 53, IAM) · Terraform · Jenkins · Docker · Python (Flask)
 
 ## Request flow
 
@@ -20,20 +24,43 @@ User → Route 53 → Internet Gateway → ALB (public subnets)
 ## Repository structure
 
 ```
-aws-docker-app/
+aws-three-tier-architecture-project/
+├── iac-terraform/
+│   ├── main.tf               # AWS infrastructure
+│   ├── provider.tf           # AWS provider configuration
+│   └── variables.tf          # Input variables
+├── lambda/
+│   └── notify.py             # S3 event → SNS email
 ├── src/
 │   ├── app.py                # Flask app (auth, RDS, S3)
 │   └── templates/            # HTML templates
-├── lambda/notify.py          # S3 event → SNS email
+├── architecture.png          # Architecture diagram
 ├── Dockerfile
+├── Jenkinsfile               # CI/CD pipeline
 ├── requirements.txt
 └── README.md
-├── iac-terraform/
-│   ├── main.tf                
-│   └── provider.tf
-│   └── variables.tf
-├── Jenkinsfile   
 ```
+
+## Provision infrastructure with Terraform
+
+The `iac-terraform/` folder contains the Terraform code for the AWS infrastructure. Review `variables.tf` and set your values before applying.
+
+```bash
+cd iac-terraform
+terraform init
+terraform plan
+terraform apply
+```
+
+To remove everything and avoid AWS charges:
+
+```bash
+terraform destroy
+```
+
+## CI/CD with Jenkins
+
+The `Jenkinsfile` builds the Docker image and pushes it to the registry, tagged with the Git commit SHA (for example `chitharanjank/3-tier-app:<commit-sha>`). Create a Jenkins Pipeline job pointing to this repository and add your registry credentials in Jenkins.
 
 ## Configuration (environment variables)
 
