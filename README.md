@@ -28,6 +28,11 @@ aws-docker-app/
 ├── Dockerfile
 ├── requirements.txt
 └── README.md
+├── iac-terraform/
+│   ├── main.tf                
+│   └── provider.tf
+│   └── variables.tf
+├── Jenkinsfile   
 ```
 
 ## Configuration (environment variables)
